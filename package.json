@@ -1,0 +1,20 @@
+{
+  "name": "toro-log-reader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TORO サーバーの全コンテナのログから警告とエラーを分類して返す読み取り専用コンポーネント",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/",
+    "start": "node dist/src/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
