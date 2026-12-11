@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyLine, feedLine, finishStats, newStats } from "../src/classify.js";
+import { classifyLine, feedLine, finishStats, maskSensitive, newStats } from "../src/classify.js";
 
 function kind(line: string, stream = "stdout") {
   const r = classifyLine(line, stream);
@@ -54,6 +54,22 @@ test("logfmt level", () => {
 
 test("tracing style with ansi codes stripped", () => {
   assert.equal(kind("\x1b[2m2026-11-29T21:00:02.623213Z\x1b[0m \x1b[32m INFO\x1b[0m  joined the game"), "info:-");
+});
+
+test("masking hides credential-like values", () => {
+  assert.equal(maskSensitive("login failed password=hunter2 token: abc123"), "login failed password=*** token=***");
+  assert.equal(maskSensitive("Authorization: Bearer xyz").includes("xyz"), false);
+  assert.equal(maskSensitive("header Bearer abcDEF123._-xyz end"), "header Bearer *** end");
+  assert.equal(maskSensitive("normal log line without secrets"), "normal log line without secrets");
+});
+
+test("examples are masked in stats", () => {
+  const s = newStats("x", "json-file");
+  feedLine(s, "[12:00:00 ERROR]: [SomePlugin] failed password=hunter2", "stdout", "", 3);
+  finishStats(s);
+  assert.equal(s.examples.length, 1);
+  assert.equal(s.examples[0].text.includes("hunter2"), false);
+  assert.equal(s.examples[0].text.includes("password=***"), true);
 });
 
 test("plain lines are unknown, and stats expose coverage", () => {

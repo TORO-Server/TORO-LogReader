@@ -1,6 +1,6 @@
 {
   "name": "toro-log-reader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "TORO サーバーの全コンテナのログから警告とエラーを分類して返す読み取り専用コンポーネント",

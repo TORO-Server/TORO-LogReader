@@ -159,6 +159,12 @@ async function collect(hours: number, only: string | null, exampleLimit: number)
   };
 }
 
+// 監査の記録。呼び出し元、対象、期間、結果を1行の JSON で標準出力へ残す。
+// 値そのものは記録しない。資格情報はここへも書かない
+function audit(entry: Record<string, unknown>): void {
+  console.log(JSON.stringify({ audit: true, time: new Date().toISOString(), ...entry }));
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
@@ -175,11 +181,14 @@ const server = createServer(async (req: IncomingMessage, res: ServerResponse) =>
     sendJson(res, 404, { error: "not found" });
     return;
   }
+  const remote = req.socket.remoteAddress ?? "unknown";
   if (!SECRET) {
+    audit({ result: "rejected", reason: "not_configured", remote });
     sendJson(res, 503, { error: "LOG_READER_SECRET is not configured" });
     return;
   }
   if (!secretMatches(req.headers["x-log-reader-secret"] as string | undefined)) {
+    audit({ result: "rejected", reason: "unauthorized", remote });
     sendJson(res, 401, { error: "unauthorized" });
     return;
   }
@@ -189,11 +198,21 @@ const server = createServer(async (req: IncomingMessage, res: ServerResponse) =>
   const examples = Number.isFinite(exRaw) ? Math.min(Math.max(Math.trunc(exRaw), 0), MAX_EXAMPLES) : 3;
   const only = url.searchParams.get("container");
   if (only && !ALLOWLIST.includes(only)) {
+    audit({ result: "rejected", reason: "not_in_allowlist", remote, container: only, hours });
     sendJson(res, 400, { error: "container is not in the allowlist" });
     return;
   }
   try {
-    sendJson(res, 200, await collect(hours, only, examples));
+    const result = (await collect(hours, only, examples)) as { containers: ContainerStats[] };
+    audit({
+      result: "ok",
+      remote,
+      container: only ?? "all",
+      hours,
+      errors: result.containers.reduce((sum, c) => sum + c.counts.error, 0),
+      warnings: result.containers.reduce((sum, c) => sum + c.counts.warn, 0),
+    });
+    sendJson(res, 200, result);
   } catch (e) {
     console.error(e);
     sendJson(res, 500, { error: "failed to read logs" });

@@ -188,6 +188,25 @@ export function newStats(name: string, driver: string): ContainerStats {
   };
 }
 
+// 資格情報らしい値を代表例へ出さないためのマスク。ログには平文の資格情報が
+// 混ざる場合があるため、キーと値の組、Bearer トークン、JWT、長い 16 進文字列を伏せる
+const SENSITIVE_PATTERNS: [RegExp, string][] = [
+  [/authorization\s*[:=]\s*bearer\s+\S+/gi, "Authorization=***"],
+  [/(password|passwd|pwd|token|secret|api[-_ ]?key|authorization)\s*[:=]\s*\S+/gi, "$1=***"],
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]+/g, "Bearer ***"],
+  [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "***"],
+  [/\b(?:ghp|gho|github_pat)_[A-Za-z0-9_]{10,}\b/g, "***"],
+  [/\b[A-Fa-f0-9]{40,}\b/g, "***"],
+];
+
+export function maskSensitive(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of SENSITIVE_PATTERNS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 const MAX_EXAMPLE_TEXT = 300;
 
 export function feedLine(
@@ -217,7 +236,7 @@ export function feedLine(
         level: lv,
         source: r.source,
         time,
-        text: r.text.slice(0, MAX_EXAMPLE_TEXT),
+        text: maskSensitive(r.text).slice(0, MAX_EXAMPLE_TEXT),
       });
     }
   }
