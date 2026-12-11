@@ -56,6 +56,12 @@ test("tracing style with ansi codes stripped", () => {
   assert.equal(kind("\x1b[2m2026-11-29T21:00:02.623213Z\x1b[0m \x1b[32m INFO\x1b[0m  joined the game"), "info:-");
 });
 
+test("console redraw prefix is dropped at the last carriage return", () => {
+  assert.equal(kind(">....\r\x1b[K[22:29:43 WARN]: [Multiverse-Core] careful"), "warn:Multiverse-Core");
+  assert.equal(kind("[22:29:43 INFO]: [DiscordSRV] Chat: hello"), "info:DiscordSRV");
+  assert.equal(kind("[22:29:43 ERROR]: [MyPet] broken"), "error:MyPet");
+});
+
 test("masking hides credential-like values", () => {
   assert.equal(maskSensitive("login failed password=hunter2 token: abc123"), "login failed password=*** token=***");
   assert.equal(maskSensitive("Authorization: Bearer xyz").includes("xyz"), false);

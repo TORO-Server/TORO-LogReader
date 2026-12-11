@@ -55,7 +55,12 @@ function shortLogger(name: string): string {
 }
 
 export function classifyLine(rawLine: string, stream: string): LineResult {
-  const line = stripAnsi(rawLine).replace(/\s+$/, "");
+  let cleaned = stripAnsi(rawLine).replace(/\s+$/, "");
+  // コンソールの再描画 (プロンプトとキャリッジリターンで上書きされる行) は、
+  // 最後のキャリッジリターンより後ろが最終表示なので、そこだけを対象にする
+  const lastCr = cleaned.lastIndexOf("\r");
+  if (lastCr >= 0) cleaned = cleaned.slice(lastCr + 1);
+  const line = cleaned.replace(/^>+\s*/, "");
   const text = line.trim();
   if (text.length === 0) return { kind: "continuation" };
 
